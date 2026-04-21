@@ -5,7 +5,7 @@
 #include <iostream>
 #include <esp_mac.h>
 #include <driver/ledc.h>
-#include "Util/HWVersion.h"
+#include "Util/EfuseMeta.h"
 
 #ifdef CTRL_TYPE_BASIC
 #include <map>
@@ -30,7 +30,7 @@ JigHWTest::JigHWTest(){
 	test = this;
 
 #ifdef CTRL_TYPE_MISSIONCTRL
-	display = new Display();
+	display = new Display(true);
 	canvas = &display->getLGFX();
 
 	i2c = new I2C(I2C_NUM_0, (gpio_num_t) I2C_SDA, (gpio_num_t) I2C_SCL);
@@ -662,24 +662,62 @@ void JigHWTest::AudioVisualTest(){
 }
 
 bool JigHWTest::HWVersion(){
-	uint16_t version = 1;
-	bool result = HWVersion::readVersion(version);
+	uint16_t PID = 0;
+	bool result = EfuseMeta::readPID(PID);
 
 	if(!result){
-		test->log("HW version", "couldn't read from efuse");
+		test->log("HW version", "couldn't read PID from efuse");
 		return false;
 	}
 
-	if(version != 0){
-		test->log("Existing HW version", (uint32_t) version);
-		if(version == HWVersion::getHardcodedVersion()){
-			test->log("Already fused.", (uint32_t) version);
+	if(PID != 0){
+		test->log("Existing HW version", (uint32_t) PID);
+
+#ifdef CTRL_TYPE_MISSIONCTRL
+		canvas->printf("PID:");
+		canvas->setTextColor(TFT_GOLD);
+		canvas->printf("%d ", PID);
+		canvas->setTextColor(TFT_WHITE);
+#endif
+
+		if(PID != EfuseMeta::getHardcodedPID()){
+			test->log("Wrong binary already fused!", (uint32_t) PID);
+			return false;
+		}
+
+		test->log("Already fused.", (uint32_t) PID);
+
+#ifdef CTRL_TYPE_BASIC
+		return true;
+#endif
+	}
+
+#ifdef CTRL_TYPE_MISSIONCTRL
+	uint8_t revision = 0;
+	result = EfuseMeta::readRev(revision);
+
+	if(!result){
+		test->log("HW version", "couldn't read revision from efuse");
+		return false;
+	}
+
+	if(revision != 0){
+		test->log("Existing HW revision", (uint32_t) revision);
+
+		canvas->printf("v");
+		canvas->setTextColor(TFT_GOLD);
+		canvas->printf("%d ", revision);
+		canvas->setTextColor(TFT_WHITE);
+
+		if(revision == EfuseMeta::getHardcodedRev()){
+			test->log("Already fused.", (uint32_t) revision);
 			return true;
 		}else{
-			test->log("Wrong binary already fused!", (uint32_t) version);
+			test->log("Wrong binary already fused!", (uint32_t) revision);
 			return false;
 		}
 	}
+#endif
 
-	return HWVersion::write();
+	return EfuseMeta::write();
 }

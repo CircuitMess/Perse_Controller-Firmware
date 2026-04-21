@@ -17,7 +17,7 @@
 #include "Pins.hpp"
 #include "Util/stdafx.h"
 #include "JigHWTest/JigHWTest.h"
-#include "Util/HWVersion.h"
+#include "Util/EfuseMeta.h"
 
 #ifdef CTRL_TYPE_MISSIONCTRL
 
@@ -95,10 +95,10 @@ void init(){
 		vTaskDelete(nullptr);
 	}
 
-	if(!HWVersion::check()){
+	if(!EfuseMeta::check()){
 		while(true){
 			vTaskDelay(1000);
-			HWVersion::log();
+			EfuseMeta::log();
 		}
 	}
 

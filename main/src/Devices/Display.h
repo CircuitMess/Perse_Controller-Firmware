@@ -7,7 +7,7 @@ typedef lgfx::LGFX_Sprite Sprite;
 
 class Display {
 public:
-	Display();
+	Display(bool overrideLatestRev = false);
 	virtual ~Display();
 
 	LGFX_Device& getLGFX();
@@ -26,7 +26,8 @@ private:
 	Sprite canvas;
 
 	void setupBus();
-	void setupPanel();
+	void setupPanelRev0();
+	void setupPanelRev1();
 
 };
 

@@ -1,9 +1,24 @@
 #include "Display.h"
 #include <Pins.hpp>
+#include "Util/EfuseMeta.h"
 
-Display::Display() : canvas(&lgfx){
+Display::Display(bool overrideLatestRev) : canvas(&lgfx){
+	uint8_t revision = 0;
+	if(overrideLatestRev){
+		revision = EfuseMeta::getHardcodedRev();
+	}else{
+		EfuseMeta::readRev(revision);
+	}
+
 	setupBus();
-	setupPanel();
+	switch(revision){
+		case 0:
+			setupPanelRev0();
+			break;
+		default:
+			setupPanelRev1();
+			break;
+	}
 
 	// LGFX init -> panel init -> bus init
 	panel.setBus(&bus);
@@ -44,7 +59,7 @@ void Display::setupBus(){
 	bus.config(cfg);
 }
 
-void Display::setupPanel(){
+void Display::setupPanelRev0(){
 	lgfx::Panel_Device::config_t cfg = {
 			.pin_cs = -1,
 			.pin_rst = TFT_RST,
@@ -63,7 +78,27 @@ void Display::setupPanel(){
 			.bus_shared = false
 	};
 	panel.config(cfg);
-	panel.setBus(&bus);
+}
+
+void Display::setupPanelRev1(){
+	lgfx::Panel_Device::config_t cfg = {
+			.pin_cs = -1,
+			.pin_rst = TFT_RST,
+			.pin_busy = -1,
+			.memory_width = 128,
+			.memory_height = 128,
+			.panel_width = 128,
+			.panel_height = 128,
+			.offset_x = 0,
+			.offset_y = 0,
+			.offset_rotation = 1,
+			.readable = false,
+			.invert = false,
+			.rgb_order = false,
+			.dlen_16bit = false,
+			.bus_shared = false
+	};
+	panel.config(cfg);
 }
 
 LGFX_Device& Display::getLGFX(){
