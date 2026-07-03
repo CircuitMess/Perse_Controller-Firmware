@@ -17,6 +17,7 @@ UDPListener::UDPListener(){
 	inet_pton(AF_INET, "11.0.0.2", &addr.sin_addr);
 	if(bind(sock, (sockaddr*) &addr, sizeof(addr)) != 0){
 		ESP_LOGE(TAG, "Can't bind address to socket, errno=%d: %s", errno, strerror(errno));
+		close(sock);
 		sock = -1;
 		return;
 	}

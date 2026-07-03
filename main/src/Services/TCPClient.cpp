@@ -2,6 +2,7 @@
 #include "Util/Events.h"
 #include <lwip/sockets.h>
 #include <esp_log.h>
+#include <sys/select.h>
 
 static const char* TAG = "TCPClient";
 
@@ -77,7 +78,15 @@ bool TCPClient::read(uint8_t* buf, size_t count){
 			return false;
 		}else if(now < 0){
 			if(errno == EAGAIN || errno == EWOULDBLOCK){
-				vTaskDelay(1);
+				fd_set fds;
+				FD_ZERO(&fds);
+				FD_SET(sock, &fds);
+				timeval tv = { .tv_sec = 1, .tv_usec = 0 };
+				int sel = select(sock + 1, &fds, nullptr, nullptr, &tv);
+				if(sel <= 0){
+					disconnect();
+					return false;
+				}
 				continue;
 			}else{
 				disconnect();
@@ -108,7 +117,15 @@ bool TCPClient::write(uint8_t* data, size_t count){
 			return false;
 		}else if(now < 0){
 			if(errno == EAGAIN || errno == EWOULDBLOCK){
-				vTaskDelay(1);
+				fd_set fds;
+				FD_ZERO(&fds);
+				FD_SET(sock, &fds);
+				timeval tv = { .tv_sec = 1, .tv_usec = 0 };
+				int sel = select(sock + 1, nullptr, &fds, nullptr, &tv);
+				if(sel <= 0){
+					disconnect();
+					return false;
+				}
 				continue;
 			}else{
 				disconnect();

@@ -19,21 +19,13 @@ void Events::unlisten(EventQueue* queue){
 }
 
 void Events::post(Facility facility, const void* data, size_t size){
-	std::unique_lock lock(mut);
+	std::lock_guard lock(mut);
 
 	auto pair = queues.find(facility);
 	if(pair == queues.end()) return;
 
-	const std::unordered_set<EventQueue*> subs = pair->second;
-	lock.unlock();
-
-	for(auto queue : subs){
-		void* qData = nullptr;
-		if(size != 0){
-			qData = malloc(size);
-			memcpy(qData, data, size);
-		}
-		queue->post(facility, qData);
+	for(auto queue : pair->second){
+		queue->post(facility, data, size);
 	}
 }
 
@@ -55,18 +47,33 @@ bool EventQueue::get(Event& event, TickType_t timeout){
 	if(internal.killPill) return false;
 
 	event = internal.evt;
+	if(event.isInline){
+		event.data = event.inlineData;
+	}
 
 	return true;
 }
 
-bool EventQueue::post(Facility facility, void* data){
+bool EventQueue::post(Facility facility, const void* data, size_t size){
 	InternalEvent event = {
 		.evt = {
 				.facility = facility,
-				.data = data
+				.data = nullptr,
+				.inlineData = {},
+				.isInline = (size <= sizeof(Event::inlineData))
 		},
 		.killPill = false
 	};
+
+	if(size > 0){
+		if(event.evt.isInline){
+			memcpy(event.evt.inlineData, data, size);
+			event.evt.data = event.evt.inlineData;
+		}else{
+			event.evt.data = malloc(size);
+			memcpy(event.evt.data, data, size);
+		}
+	}
 
 	return xQueueSend(queue, &event, 0) == pdTRUE;
 }
@@ -75,7 +82,9 @@ void EventQueue::reset(){
 	while(uxQueueMessagesWaiting(queue) > 0){
 		Event evt = {};
 		get(evt, 0);
-		free(evt.data);
+		if(!evt.isInline){
+			free(evt.data);
+		}
 	}
 }
 

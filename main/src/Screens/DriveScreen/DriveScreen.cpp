@@ -171,34 +171,40 @@ void DriveScreen::preDraw(){
 	leftMotorSpeedLabel.setText(std::to_string(cachedMotorSpeeds.x));
 	rightMotorSpeedLabel.setText(std::to_string(cachedMotorSpeeds.y));
 
-	if(cachedMotorSpeeds.x == 0 && cachedMotorSpeeds.y == 0){
-		arrowUp.setPath("/spiffs/drive/arrow-up.raw");
-		arrowRight.setPath("/spiffs/drive/arrow-right.raw");
-		arrowDown.setPath("/spiffs/drive/arrow-down.raw");
-		arrowLeft.setPath("/spiffs/drive/arrow-left.raw");
-	}else{
-		if(cachedDriveDir == 7 || cachedDriveDir == 0 || cachedDriveDir == 1){
-			arrowUp.setPath("/spiffs/drive/arrow-up-active.raw");
-		}else{
+	bool motorZero = (cachedMotorSpeeds.x == 0 && cachedMotorSpeeds.y == 0);
+	if(motorZero != lastRenderedMotorZero || (!motorZero && cachedDriveDir != lastRenderedDriveDir)){
+		lastRenderedMotorZero = motorZero;
+		lastRenderedDriveDir = cachedDriveDir;
+
+		if(motorZero){
 			arrowUp.setPath("/spiffs/drive/arrow-up.raw");
-		}
-
-		if(cachedDriveDir == 1 || cachedDriveDir == 2 || cachedDriveDir == 3){
-			arrowRight.setPath("/spiffs/drive/arrow-right-active.raw");
-		}else{
 			arrowRight.setPath("/spiffs/drive/arrow-right.raw");
-		}
-
-		if(cachedDriveDir == 3 || cachedDriveDir == 4 || cachedDriveDir == 5){
-			arrowDown.setPath("/spiffs/drive/arrow-down-active.raw");
-		}else{
 			arrowDown.setPath("/spiffs/drive/arrow-down.raw");
-		}
-
-		if(cachedDriveDir == 5 || cachedDriveDir == 6 || cachedDriveDir == 7){
-			arrowLeft.setPath("/spiffs/drive/arrow-left-active.raw");
-		}else{
 			arrowLeft.setPath("/spiffs/drive/arrow-left.raw");
+		}else{
+			if(cachedDriveDir == 7 || cachedDriveDir == 0 || cachedDriveDir == 1){
+				arrowUp.setPath("/spiffs/drive/arrow-up-active.raw");
+			}else{
+				arrowUp.setPath("/spiffs/drive/arrow-up.raw");
+			}
+
+			if(cachedDriveDir == 1 || cachedDriveDir == 2 || cachedDriveDir == 3){
+				arrowRight.setPath("/spiffs/drive/arrow-right-active.raw");
+			}else{
+				arrowRight.setPath("/spiffs/drive/arrow-right.raw");
+			}
+
+			if(cachedDriveDir == 3 || cachedDriveDir == 4 || cachedDriveDir == 5){
+				arrowDown.setPath("/spiffs/drive/arrow-down-active.raw");
+			}else{
+				arrowDown.setPath("/spiffs/drive/arrow-down.raw");
+			}
+
+			if(cachedDriveDir == 5 || cachedDriveDir == 6 || cachedDriveDir == 7){
+				arrowLeft.setPath("/spiffs/drive/arrow-left-active.raw");
+			}else{
+				arrowLeft.setPath("/spiffs/drive/arrow-left.raw");
+			}
 		}
 	}
 
@@ -260,7 +266,7 @@ void DriveScreen::onLoop(){
 			if(evt.facility == Facility::TCP){
 				if(const auto data = (TCPClient::Event*) evt.data){
 					if(data->status == TCPClient::Event::Status::Disconnected){
-						free(evt.data);
+						if(!evt.isInline) free(evt.data);
 						transition([](Sprite& canvas){ return std::make_unique<PairScreen>(canvas, true); });
 						return;
 					}
@@ -270,12 +276,12 @@ void DriveScreen::onLoop(){
 				auto data = (Battery::Event*) evt.data;
 				if(data->level == Battery::Critical){
 					shutdown();
-					free(evt.data);
+					if(!evt.isInline) free(evt.data);
 					return;
 				}
 			}
 
-			free(evt.data);
+			if(!evt.isInline) free(evt.data);
 		}
 	}
 
@@ -529,7 +535,6 @@ void DriveScreen::setupControl(){
 	Events::listen(Facility::Encoders, &evts);
 	Events::listen(Facility::RoverState, &evts);
 	Events::listen(Facility::Potentiometers, &evts);
-	Events::listen(Facility::RoverState, &evts);
 
 	comm.sendModulesEnable(true);
 
@@ -571,7 +576,7 @@ void DriveScreen::checkEvents(){
 			processPotentiometers(*data);
 		}
 
-		free(evt.data);
+		if(!evt.isInline) free(evt.data);
 	}
 }
 

@@ -13,6 +13,8 @@ enum class Facility { Input, Encoders, Potentiometers, WiFiSTA, TCP, Comm, Rover
 struct Event {
 	Facility facility;
 	void* data;
+	uint8_t inlineData[8];
+	bool isInline;
 };
 
 class EventQueue;
@@ -57,7 +59,7 @@ private:
 		bool killPill;
 	};
 
-	bool post(Facility facility, void* data);
+	bool post(Facility facility, const void* data, size_t size);
 	friend Events;
 
 };

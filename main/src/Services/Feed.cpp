@@ -2,6 +2,7 @@
 #include "Util/stdafx.h"
 #include <esp_log.h>
 #include <mutex>
+#include <sys/select.h>
 
 static const char* tag = "Feed";
 
@@ -34,16 +35,16 @@ bool Feed::nextFrame(std::function<void(const DriveInfo& info, const Color* img)
 	std::unique_lock lock(readyFrameMut);
 	if(readyFrame.imgIndex == -1) return false;
 
-	volatile int frameIndex = readyFrame.imgIndex;
+	int frameIndex = readyFrame.imgIndex;
 	if(frameIndex == -1) return false;
 
-	volatile const DriveInfo info = readyFrame.info;
-	volatile const Color* img = frameImgs[frameIndex].data();
+	const DriveInfo info = readyFrame.info;
+	const Color* img = frameImgs[frameIndex].data();
 
 	readyFrame.imgIndex = -1;
 	lock.unlock();
 
-	cb((const DriveInfo&) info, (const Color*) img);
+	cb(info, img);
 
 	freeImgs[frameIndex] = true;
 
@@ -51,11 +52,25 @@ bool Feed::nextFrame(std::function<void(const DriveInfo& info, const Color* img)
 }
 
 void Feed::readLoop(){
-	int bytes = udp.read(readBuf.data(), readBuf.size());
-	if(bytes <= 0){
-		delayMillis(10);
+	int udpSock = udp.getSock();
+	if(udpSock == -1){
+		delayMillis(100);
 		return;
 	}
+
+	fd_set readfds;
+	FD_ZERO(&readfds);
+	FD_SET(udpSock, &readfds);
+
+	timeval tv;
+	tv.tv_sec = 0;
+	tv.tv_usec = 100000; // 100 ms
+
+	int sel = select(udpSock + 1, &readfds, nullptr, nullptr, &tv);
+	if(sel <= 0) return;
+
+	int bytes = udp.read(readBuf.data(), readBuf.size());
+	if(bytes <= 0) return;
 
 	std::lock_guard lock(rxMut);
 	rxBuf.write(readBuf.data(), bytes);
