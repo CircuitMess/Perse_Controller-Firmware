@@ -4,9 +4,9 @@
 [submodule "components/LovyanGFX"]
 	path = components/LovyanGFX
 	url = https://github.com/lovyan03/LovyanGFX.git
-[submodule "components/Perse-Common"]
-	path = components/Perse-Common
-	url = https://github.com/CircuitMess/Perse-Common
 [submodule "components/JPEGDEC"]
 	path = components/JPEGDEC
 	url = https://github.com/bitbank2/JPEGDEC.git
+[submodule "components/Perse-Common"]
+	path = components/Perse-Common
+	url = https://github.com/g4dpz/Perse-Common.git
