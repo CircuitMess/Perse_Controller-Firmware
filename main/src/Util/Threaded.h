@@ -2,6 +2,7 @@
 #define CLOCKSTAR_FIRMWARE_THREADED_H
 
 #include <cstddef>
+#include <atomic>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/semphr.h>
@@ -35,9 +36,10 @@ private:
 	const uint8_t priority;
 	const int8_t core;
 
-	enum {
+	enum State {
 		Stopped, Running, Stopping
-	} state = Stopped;
+	};
+	std::atomic<State> state = Stopped;
 
 	static void threadFunc(void* arg);
 	TaskHandle_t task;
