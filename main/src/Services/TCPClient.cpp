@@ -2,6 +2,7 @@
 #include "Util/Events.h"
 #include <lwip/sockets.h>
 #include <esp_log.h>
+#include <mutex>
 
 static const char* TAG = "TCPClient";
 
@@ -14,6 +15,8 @@ bool TCPClient::isConnected() const{
 }
 
 bool TCPClient::connect(){
+	std::lock_guard lock(fdMut);
+
 	if(sock != -1){
 		ESP_LOGE(TAG, "Connect, but already connected");
 		return false;
@@ -36,6 +39,8 @@ bool TCPClient::connect(){
 	inet_pton(AF_INET, "11.0.0.1", &addr.sin_addr);
 	if(::connect(sock, (sockaddr*) &addr, sizeof(addr)) != 0){
 		ESP_LOGE(TAG, "Can't connect to server, errno=%d: %s", errno, strerror(errno));
+		close(sock);
+		sock = -1;
 		return false;
 	}
 
@@ -48,6 +53,8 @@ bool TCPClient::connect(){
 }
 
 void TCPClient::disconnect(){
+	std::lock_guard lock(fdMut);
+
 	if(sock == -1){
 		ESP_LOGW(TAG, "Disconnect, but not connected");
 		return;
@@ -56,11 +63,14 @@ void TCPClient::disconnect(){
 	Event event{ Event::Status::Disconnected };
 	Events::post(Facility::TCP, event);
 
+	shutdown(sock, SHUT_RDWR);
 	close(sock);
 	sock = -1;
 }
 
 bool TCPClient::read(uint8_t* buf, size_t count){
+	std::lock_guard lock(fdMut);
+
 	if(sock == -1){
 		ESP_LOGW(TAG, "Read, but not connected");
 		return false;
@@ -73,14 +83,22 @@ bool TCPClient::read(uint8_t* buf, size_t count){
 		int now = ::read(sock, buf + total, count - total);
 
 		if(now == 0){
-			disconnect();
+			Event event{ Event::Status::Disconnected };
+			Events::post(Facility::TCP, event);
+			shutdown(sock, SHUT_RDWR);
+			close(sock);
+			sock = -1;
 			return false;
 		}else if(now < 0){
 			if(errno == EAGAIN || errno == EWOULDBLOCK){
 				vTaskDelay(1);
 				continue;
 			}else{
-				disconnect();
+				Event event{ Event::Status::Disconnected };
+				Events::post(Facility::TCP, event);
+				shutdown(sock, SHUT_RDWR);
+				close(sock);
+				sock = -1;
 				return false;
 			}
 		}
@@ -92,6 +110,8 @@ bool TCPClient::read(uint8_t* buf, size_t count){
 }
 
 bool TCPClient::write(uint8_t* data, size_t count){
+	std::lock_guard lock(fdMut);
+
 	if(sock == -1){
 		ESP_LOGW(TAG, "Write, but not connected");
 		return false;
@@ -104,14 +124,22 @@ bool TCPClient::write(uint8_t* data, size_t count){
 		int now = ::write(sock, data + total, count - total);
 
 		if(now == 0){
-			disconnect();
+			Event event{ Event::Status::Disconnected };
+			Events::post(Facility::TCP, event);
+			shutdown(sock, SHUT_RDWR);
+			close(sock);
+			sock = -1;
 			return false;
 		}else if(now < 0){
 			if(errno == EAGAIN || errno == EWOULDBLOCK){
 				vTaskDelay(1);
 				continue;
 			}else{
-				disconnect();
+				Event event{ Event::Status::Disconnected };
+				Events::post(Facility::TCP, event);
+				shutdown(sock, SHUT_RDWR);
+				close(sock);
+				sock = -1;
 				return false;
 			}
 		}
